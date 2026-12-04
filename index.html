@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>HLTB Wrapped: your HowLongToBeat year in review</title>
+<meta name="description" content="Turn your HowLongToBeat CSV export into a Spotify Wrapped-style recap of your gaming year: games finished, hours played, records, platforms and a shareable story you can export as video or images. Runs entirely in your browser.">
+<meta name="theme-color" content="#2A0F3D">
+<meta property="og:type" content="website">
+<meta property="og:title" content="HLTB Wrapped: your HowLongToBeat year in review">
+<meta property="og:description" content="Drop in your HowLongToBeat export and get your gaming year, by the clock. Nothing is uploaded.">
+<meta property="og:image" content="https://b-onc.github.io/hltb-wrapped/docs/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/bricolage-grotesque-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/jszip.min.js" defer></script>
+<script src="assets/app.js" defer></script>
+</head>
+<body>
+
+<!-- LANDING -->
+<div id="landing" class="landing" hidden>
+  <div class="wrap">
+    <div class="logo"><img src="assets/favicon.svg" alt="" width="24" height="24"> HLTB Wrapped</div>
+    <div class="land-grid">
+      <div class="land-copy">
+        <h1>Your year in games, by the clock</h1>
+        <p class="lede">Drop in your HowLongToBeat export and get a full breakdown of your gaming year, plus a story you can watch and share.</p>
+        <h3 class="steps-title">Get your export from HowLongToBeat</h3>
+        <ol class="steps">
+          <li><div><b>Sign in at howlongtobeat.com</b><span>Use the account where you track your games.</span></div></li>
+          <li><div><b>Open your profile’s options</b><span>Go to Options and use the export to download your game list as a CSV file.</span></div></li>
+          <li><div><b>Download the file</b><span>It’s named something like <code>HLTB_Games_2026-12-04.csv</code>.</span></div></li>
+          <li><div><b>Drop it here</b><span>Add start and completion dates in HLTB for the best results.</span></div></li>
+        </ol>
+      </div>
+      <div class="drop-col">
+        <label class="drop" id="drop">
+          <div class="big">Drop your CSV here</div>
+          <p>or choose it from your device</p>
+          <span class="btn fill">Choose file</span>
+          <input type="file" id="fileIn" accept=".csv,text/csv" aria-label="Choose your HowLongToBeat CSV export">
+        </label>
+        <p class="privacy">Your file is read in this browser and never uploaded anywhere. It’s remembered on this device so you can come back to it.</p>
+        <button type="button" class="sample" id="sampleBtn">No export handy? Try it with sample data</button>
+        <p class="err" id="landErr" role="alert"></p>
+      </div>
+    </div>
+    <p class="disclaimer">HLTB Wrapped is a fan project. It isn’t affiliated with or endorsed by HowLongToBeat or IGN Entertainment.</p>
+  </div>
+</div>
+
+<!-- REPORT -->
+<div id="report" hidden>
+  <header class="bar">
+    <div class="wrap">
+      <div class="logo"><img src="assets/favicon.svg" alt="" width="24" height="24"> HLTB Wrapped</div>
+      <select id="yearSel" aria-label="Year"></select>
+      <button class="btn small hide-sm" type="button" data-act="export">Export</button>
+      <button class="btn small fill" type="button" data-act="story">Watch story</button>
+    </div>
+  </header>
+  <main id="content"></main>
+  <footer>
+    <div class="wrap">
+      <span id="fileInfo"></span>
+      <span style="display:flex;gap:10px;flex-wrap:wrap">
+        <label class="btn small" style="position:relative">Use a different file<input type="file" id="fileIn2" accept=".csv,text/csv" style="position:absolute;inset:0;opacity:0;cursor:pointer" aria-label="Choose a different CSV"></label>
+        <button class="btn small" type="button" id="forget">Forget my file</button>
+      </span>
+    </div>
+    <div class="wrap"><p class="disclaimer">HLTB Wrapped is a fan project. It isn’t affiliated with or endorsed by HowLongToBeat or IGN Entertainment.</p></div>
+  </footer>
+</div>
+
+<!-- STORY -->
+<div id="story" class="story" hidden role="dialog" aria-modal="true" aria-label="Your year as a story">
+  <div class="phone" id="phone">
+    <canvas id="storyCanvas" role="img"></canvas>
+    <div class="segs" id="segs" aria-hidden="true"></div>
+    <div class="tools">
+      <button class="icon" id="pauseBtn" type="button" aria-label="Pause"></button>
+      <button class="icon" id="closeStory" type="button" aria-label="Close story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <button class="tap prev" id="prevBtn" type="button" aria-label="Previous slide"></button>
+    <button class="tap next" id="nextBtn" type="button" aria-label="Next slide"></button>
+    <div class="final-actions" id="finalActions" hidden>
+      <button class="btn sun" type="button" data-act="export">Export</button>
+      <button class="btn" type="button" id="replay">Watch again</button>
+    </div>
+  </div>
+</div>
+
+<!-- EXPORT -->
+<dialog id="exportDlg" aria-labelledby="expTitle">
+  <div class="dlg">
+    <div class="dlg-head">
+      <h2 id="expTitle">Export your story</h2>
+      <button class="icon" type="button" id="closeExp" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="opt">
+      <h3>As a video</h3>
+      <p id="vidDesc">A vertical 1080 × 1920 video of the whole story, ready for Instagram, TikTok or a group chat. It records in real time, so keep this tab in front until it finishes.</p>
+      <div class="rec">
+        <canvas id="recCanvas" width="1080" height="1920" aria-label="Recording preview"></canvas>
+        <div style="display:grid;gap:10px">
+          <div class="row">
+            <button class="btn fill" type="button" id="recBtn">Record video</button>
+            <button class="btn" type="button" id="recCancel" hidden>Stop</button>
+            <button class="btn" type="button" id="recSave" hidden>Save video</button>
+          </div>
+          <div class="prog" aria-hidden="true"><i id="recProg"></i></div>
+          <div class="status" id="recStatus" role="status"></div>
+        </div>
+      </div>
+    </div>
+    <div class="opt">
+      <h3>As images</h3>
+      <p>Every slide as a 1080 × 1920 PNG. Save them all in one .zip, or pick the ones you want.</p>
+      <div class="row">
+        <button class="btn fill" type="button" id="zipBtn">Save all slides (.zip)</button>
+        <span class="status" id="zipStatus" role="status"></span>
+      </div>
+      <div class="thumbs" id="thumbs"></div>
+    </div>
+  </div>
+</dialog>
+
+</body>
+</html>
